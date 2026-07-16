@@ -23,7 +23,8 @@
       "Bash(tasklist)",
       "Bash(echo \"started pid $!\")",
       "Bash(curl -s \"http://localhost:5173/src/components/gallery/CropModal.jsx\")",
-      "Bash(curl -s \"http://localhost:5173/src/pages/GalleryUpload.jsx\")"
+      "Bash(curl -s \"http://localhost:5173/src/pages/GalleryUpload.jsx\")",
+      "Bash(awk -F= '{print $1}' backend/.env)"
     ]
   }
 }
