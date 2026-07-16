@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+}
+
+body {
+  margin: 0;
+  background-color: #F8F4EC;
+  font-family: "Poppins", sans-serif;
+}

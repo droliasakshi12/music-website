@@ -1,0 +1,7 @@
+# Ignore env files in any folder
+.env
+.env.local
+.env.development
+.env.production
+**/frontend/.env
+**/backend/.env
