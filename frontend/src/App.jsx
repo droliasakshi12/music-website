@@ -3,7 +3,7 @@ import Navbar from "./components/Navbar"
 import Hero from "./pages/dashboard/Hero"
 import About from "./pages/dashboard/About"
 import Owner from "./pages/dashboard/Owner"
-import Appointment from "./pages/Appointment"
+// import Appointment from "./pages/Appointment"
 import Gallery from "./pages/Gallery"
 import GalleryUpload from "./pages/GalleryUpload"
 import AdminRoute from "./components/AdminRoute"
@@ -14,7 +14,7 @@ function Home() {
       <Hero />
       <About />
       <Owner />
-      <Appointment />
+      {/* <Appointment /> */}
     </>
   );
 }
