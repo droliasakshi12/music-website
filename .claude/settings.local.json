@@ -26,5 +26,6 @@
       "Bash(curl -s \"http://localhost:5173/src/pages/GalleryUpload.jsx\")",
       "Bash(awk -F= '{print $1}' backend/.env)"
     ]
-  }
+  },
+  "skillOverrides": {}
 }
