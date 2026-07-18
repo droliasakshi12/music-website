@@ -4,6 +4,7 @@ import Hero from "./pages/dashboard/Hero"
 import About from "./pages/dashboard/About"
 import Owner from "./pages/dashboard/Owner"
 // import Appointment from "./pages/Appointment"
+import Courses from "./pages/Courses"
 import Gallery from "./pages/Gallery"
 import GalleryUpload from "./pages/GalleryUpload"
 import AdminRoute from "./components/AdminRoute"
@@ -25,6 +26,7 @@ function App() {
       <Navbar />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/courses" element={<Courses />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route
           path="/gallery/upload"

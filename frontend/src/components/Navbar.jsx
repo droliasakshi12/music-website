@@ -74,6 +74,18 @@ function Navbar() {
             Home
           </NavLink>
           <NavLink
+            to="/courses"
+            className={({ isActive }) =>
+              `pb-1 text-sm uppercase tracking-wide border-b-2 transition ${
+                isActive
+                  ? "text-[#E38B1A] border-[#E38B1A]"
+                  : "text-[#1B1B1B] border-transparent hover:text-orange-500"
+              }`
+            }
+          >
+            Courses
+          </NavLink>
+          <NavLink
             to="/gallery"
             className={({ isActive }) =>
               `pb-1 text-sm uppercase tracking-wide border-b-2 transition ${
@@ -137,6 +149,20 @@ function Navbar() {
             }
           >
             Home
+          </NavLink>
+
+          <NavLink
+            to="/courses"
+            onClick={() => setMenuOpen(false)}
+            className={({ isActive }) =>
+              `transition py-2 ${
+                isActive
+                  ? "text-[#E38B1A] font-medium"
+                  : "text-[#1B1B1B] hover:text-orange-500"
+              }`
+            }
+          >
+            Courses
           </NavLink>
 
           <NavLink
