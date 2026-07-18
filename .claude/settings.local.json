@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./venv/Scripts/python.exe -m pip install Pillow)",
+      "Bash(./venv/Scripts/python.exe *)",
+      "Bash(PYTHONIOENCODING=utf-8 ./venv/Scripts/python.exe *)",
+      "Bash(PYTHONIOENCODING=utf-8 ./venv/Scripts/python.exe -m uvicorn main:app --port 8010)",
+      "Bash(echo \"started with pid $!\")",
+      "Read(//tmp/**)",
+      "Bash(curl -s http://127.0.0.1:8010/api/gallery)",
+      "Bash(curl -s -o /tmp/cropped_check.jpg -w \"%{http_code}\\\\n\" \"https://res.cloudinary.com/hzm23fgf/image/upload/x_0,y_0,w_500,h_500,c_crop,q_auto,f_auto/v1784104621/gallery/qwo1hnxjwrdhb2cmyx1f.jpg\")",
+      "Bash(./venv/Scripts/python.exe -c ' *)",
+      "Bash(curl -s -o cropped_check.jpg -w \"%{http_code}\\\\n\" \"https://res.cloudinary.com/hzm23fgf/image/upload/x_0,y_0,w_500,h_500,c_crop,q_auto,f_auto/v1784104621/gallery/qwo1hnxjwrdhb2cmyx1f.jpg\")",
+      "Bash(rm -f cropped_check.jpg test_upload.jpg)",
+      "Skill(run)",
+      "Bash(npm run *)",
+      "Bash(npx eslint *)",
+      "Bash(curl -s http://localhost:5173/gallery)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:5173/src/pages/Gallery.jsx)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:5173/src/pages/GalleryUpload.jsx)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:5173/src/components/gallery/CropModal.jsx)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:5173/src/components/gallery/ImagePreview.jsx)",
+      "Bash(tasklist)",
+      "Bash(echo \"started pid $!\")",
+      "Bash(curl -s \"http://localhost:5173/src/components/gallery/CropModal.jsx\")",
+      "Bash(curl -s \"http://localhost:5173/src/pages/GalleryUpload.jsx\")",
+      "Bash(awk -F= '{print $1}' backend/.env)"
+    ]
+  }
+}
