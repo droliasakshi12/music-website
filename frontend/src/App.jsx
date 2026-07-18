@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom"
 import Navbar from "./components/Navbar"
+import Footer from "./components/Footer"
 import Hero from "./pages/dashboard/Hero"
 import About from "./pages/dashboard/About"
 import Owner from "./pages/dashboard/Owner"
@@ -37,6 +38,7 @@ function App() {
           }
         />
       </Routes>
+      <Footer />
     </BrowserRouter>
   );
 }
