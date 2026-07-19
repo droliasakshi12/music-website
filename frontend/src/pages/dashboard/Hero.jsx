@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Music2, Users, Star } from "lucide-react";
 import fifthnote1 from "../../assets/fn.png";
@@ -14,6 +15,7 @@ const stats = [
 function Hero() {
   const backend_url = import.meta.env.VITE_BACKEND_URL;
   const { user } = useAuth();
+  const navigate = useNavigate();
   const sectionRef = useRef(null);
 
   const [showModal, setShowModal] = useState(false);
@@ -92,10 +94,8 @@ function Hero() {
     }
   }
 
-  function scrollToCourses() {
-    sectionRef.current?.nextElementSibling?.scrollIntoView({
-      behavior: "smooth",
-    });
+  function goToCourses() {
+    navigate("/courses");
   }
 
   return (
@@ -133,7 +133,7 @@ function Hero() {
               </button>
 
               <button
-                onClick={scrollToCourses}
+                onClick={goToCourses}
                 className="w-full sm:w-auto px-8 py-3 min-h-11 bg-white/10 text-[#E38B1A] border border-[#E38B1A] uppercase tracking-wide text-sm font-semibold rounded-xl hover:bg-white/20 transition"
               >
                 View All Courses
