@@ -7,6 +7,7 @@ import {
   EyeOff,
   Shield,
   ArrowLeft,
+  GraduationCap,
 } from "lucide-react";
 import { GoogleLogin } from "@react-oauth/google";
 import { useAuth } from "../../context/AuthContext";
@@ -14,9 +15,10 @@ import Modal from "../ui/Modal";
 import Field from "../ui/Field";
 
 export default function LoginModal({ showModal, setShowModal }) {
-  const { loginWithGoogle, adminLogin } = useAuth();
+  const { loginWithGoogle, loginAsTeacher, adminLogin } = useAuth();
 
-  const [adminView, setAdminView] = useState(false);
+  // "google" | "admin" | "teacher"
+  const [view, setView] = useState("google");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -24,7 +26,7 @@ export default function LoginModal({ showModal, setShowModal }) {
 
   function closeModal() {
     setShowModal(false);
-    setAdminView(false);
+    setView("google");
     setEmail("");
     setPassword("");
     setShowPassword(false);
@@ -32,6 +34,11 @@ export default function LoginModal({ showModal, setShowModal }) {
 
   async function handleGoogleSuccess(credentialResponse) {
     const ok = await loginWithGoogle(credentialResponse.credential);
+    if (ok) closeModal();
+  }
+
+  async function handleTeacherGoogleSuccess(credentialResponse) {
+    const ok = await loginAsTeacher(credentialResponse.credential);
     if (ok) closeModal();
   }
 
@@ -45,14 +52,29 @@ export default function LoginModal({ showModal, setShowModal }) {
     if (ok) closeModal();
   }
 
+  const headings = {
+    google: {
+      title: "Welcome to FifthNote",
+      subtitle: "Sign in to continue your musical journey.",
+    },
+    admin: {
+      title: "Admin Sign In",
+      subtitle: "Sign in with your admin credentials.",
+    },
+    teacher: {
+      title: "Teacher Sign In",
+      subtitle: "Sign in with Google to access your teacher portal.",
+    },
+  };
+
   return (
     <Modal open={showModal} onClose={closeModal} widthClass="sm:max-w-md">
 
-        {/* Back Button (admin view) */}
+        {/* Back Button (admin/teacher view) */}
 
-        {adminView && (
+        {view !== "google" && (
           <button
-            onClick={() => setAdminView(false)}
+            onClick={() => setView("google")}
             aria-label="Back"
             className="absolute top-3 left-3 sm:top-5 sm:left-5 p-2 min-w-11 min-h-11 flex items-center justify-center text-gray-700 hover:text-black transition"
           >
@@ -76,17 +98,15 @@ export default function LoginModal({ showModal, setShowModal }) {
           </div>
 
           <h2 className="text-3xl sm:text-4xl md:text-5xl text-[#1B1B1B] font-display">
-            {adminView ? "Admin Sign In" : "Welcome to FifthNote"}
+            {headings[view].title}
           </h2>
 
           <p className="mt-3 text-gray-500 text-base sm:text-lg">
-            {adminView
-              ? "Sign in with your admin credentials."
-              : "Sign in to continue your musical journey."}
+            {headings[view].subtitle}
           </p>
         </div>
 
-        {!adminView ? (
+        {view === "google" && (
           <>
             {/* Google Sign-In */}
 
@@ -114,16 +134,51 @@ export default function LoginModal({ showModal, setShowModal }) {
 
             </div>
 
-            <div className="text-center mt-6">
+            <div className="flex items-center justify-center gap-4 mt-6">
               <button
-                onClick={() => setAdminView(true)}
+                onClick={() => setView("teacher")}
+                className="py-2 px-3 min-h-11 text-sm text-gray-400 hover:text-[#E38B1A] transition underline underline-offset-4"
+              >
+                Teacher sign in
+              </button>
+              <span className="text-gray-300">|</span>
+              <button
+                onClick={() => setView("admin")}
                 className="py-2 px-3 min-h-11 text-sm text-gray-400 hover:text-[#E38B1A] transition underline underline-offset-4"
               >
                 Admin sign in
               </button>
             </div>
           </>
-        ) : (
+        )}
+
+        {view === "teacher" && (
+          <>
+            {/* Teacher Google Sign-In */}
+
+            <div className="flex justify-center rounded-2xl">
+              <GoogleLogin
+                onSuccess={handleTeacherGoogleSuccess}
+                onError={() => {}}
+                text="continue_with"
+                shape="pill"
+              />
+            </div>
+
+            <div className="flex items-center justify-center gap-3 mt-8 text-gray-500">
+              <GraduationCap
+                size={18}
+                className="text-[#E38B1A]"
+              />
+
+              <p>
+                New teachers need admin approval before accessing the portal.
+              </p>
+            </div>
+          </>
+        )}
+
+        {view === "admin" && (
           <>
             {/* Admin Form */}
 

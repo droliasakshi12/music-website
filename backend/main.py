@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from Book_appointment import router as book_appointment
 from authentication.auth import router as auth_router
 from gallery import router as gallery_router
+from teacher import router as teacher_router
 load_dotenv()
 
 app = FastAPI()
@@ -29,6 +30,11 @@ app.include_router(
 
 app.include_router(
     gallery_router,
+    prefix="/api",
+)
+
+app.include_router(
+    teacher_router,
     prefix="/api",
 )
 

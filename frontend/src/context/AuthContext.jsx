@@ -62,6 +62,42 @@ export function AuthProvider({ children }) {
     }
   }
 
+  async function loginAsTeacher(credential) {
+    try {
+      const res = await fetch(`${backend_url}/api/auth/google/teacher`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({ credential }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setUser(data);
+        if (data.teacher_status === "pending") {
+          toast("Your account is waiting for admin approval.");
+        } else {
+          toast.success(`🎵 Welcome, ${data.name.split(" ")[0]}!`);
+        }
+        return true;
+      }
+
+      if (data.detail) {
+        toast.error(data.detail);
+      } else {
+        toast.error("Google sign-in failed. Please try again.");
+      }
+      return false;
+    } catch (error) {
+      console.log(error);
+      toast.error("Something went wrong. Please try again later.");
+      return false;
+    }
+  }
+
   async function adminLogin(email, password) {
     try {
       const res = await fetch(`${backend_url}/api/auth/admin-login`, {
@@ -104,7 +140,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, loginWithGoogle, adminLogin, logout }}
+      value={{ user, loading, loginWithGoogle, loginAsTeacher, adminLogin, logout }}
     >
       {children}
     </AuthContext.Provider>
