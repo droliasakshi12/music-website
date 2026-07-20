@@ -161,8 +161,9 @@ function Footer() {
                 Home
               </Link>
               <Link
-              to="/courses"
-              className="text-gray-400 hover:text-[#E38B1A] transition text-sm"
+
+                to="/courses"
+                className="text-gray-400 hover:text-[#E38B1A] transition text-sm"
               >
                 Courses
               </Link>

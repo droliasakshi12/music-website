@@ -9,6 +9,14 @@ import Courses from "./pages/Courses"
 import Gallery from "./pages/Gallery"
 import GalleryUpload from "./pages/GalleryUpload"
 import AdminRoute from "./components/AdminRoute"
+import TeacherRoute from "./components/TeacherRoute"
+import TeacherLayout from "./layouts/TeacherLayout"
+import TeacherDashboard from "./pages/teacher/Dashboard"
+import TeacherSchedule from "./pages/teacher/Schedule"
+import TeacherBatchDetail from "./pages/teacher/BatchDetail"
+import TeacherHistory from "./pages/teacher/History"
+import TeacherReschedule from "./pages/teacher/Reschedule"
+import TeacherProfile from "./pages/teacher/Profile"
 
 function Home() {
   return (
@@ -37,6 +45,21 @@ function App() {
             </AdminRoute>
           }
         />
+        <Route
+          path="/teacher"
+          element={
+            <TeacherRoute>
+              <TeacherLayout />
+            </TeacherRoute>
+          }
+        >
+          <Route index element={<TeacherDashboard />} />
+          <Route path="schedule" element={<TeacherSchedule />} />
+          <Route path="batches/:batchId" element={<TeacherBatchDetail />} />
+          <Route path="batches/:batchId/history" element={<TeacherHistory />} />
+          <Route path="reschedule" element={<TeacherReschedule />} />
+          <Route path="profile" element={<TeacherProfile />} />
+        </Route>
       </Routes>
       <Footer />
     </BrowserRouter>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { User, Menu, X } from "lucide-react";
 import logo from "../assets/logo.png";
 import LoginModal from "./auth/LoginModal";
@@ -9,12 +9,6 @@ function Navbar() {
   const { user, loading, logout } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const navigate = useNavigate();
-
-  const handleLogout = async () => {
-    await logout();
-    navigate("/");
-  };
 
   const accountChip = user && (
     <div className="flex items-center gap-2 px-3 py-1.5">
@@ -43,6 +37,20 @@ function Navbar() {
     </div>
   );
 
+  const desktopLinkClass = ({ isActive }) =>
+    `pb-1 text-sm uppercase tracking-wide border-b-2 transition ${
+      isActive
+        ? "text-[#E38B1A] border-[#E38B1A]"
+        : "text-[#1B1B1B] border-transparent hover:text-orange-500"
+    }`;
+
+  const mobileLinkClass = ({ isActive }) =>
+    `transition py-2 ${
+      isActive
+        ? "text-[#E38B1A] font-medium"
+        : "text-[#1B1B1B] hover:text-orange-500"
+    }`;
+
   return (
     <nav className="bg-[#F8F4EC] px-4 sm:px-6 lg:px-8 py-3 shadow-sm">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
@@ -60,42 +68,14 @@ function Navbar() {
 
         {/* Center: desktop nav links */}
         <div className="hidden md:flex items-center gap-8">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `pb-1 text-sm uppercase tracking-wide border-b-2 transition ${
-                isActive
-                  ? "text-[#E38B1A] border-[#E38B1A]"
-                  : "text-[#1B1B1B] border-transparent hover:text-orange-500"
-              }`
-            }
-          >
+          <NavLink to="/" end className={desktopLinkClass}>
             Home
           </NavLink>
-          <NavLink
-            to="/courses"
-            className={({ isActive }) =>
-              `pb-1 text-sm uppercase tracking-wide border-b-2 transition ${
-                isActive
-                  ? "text-[#E38B1A] border-[#E38B1A]"
-                  : "text-[#1B1B1B] border-transparent hover:text-orange-500"
-              }`
-            }
-          >
-            Courses
-          </NavLink>
-          <NavLink
-            to="/gallery"
-            className={({ isActive }) =>
-              `pb-1 text-sm uppercase tracking-wide border-b-2 transition ${
-                isActive
-                  ? "text-[#E38B1A] border-[#E38B1A]"
-                  : "text-[#1B1B1B] border-transparent hover:text-orange-500"
-              }`
-            }
-          >
+          <NavLink to="/gallery" className={desktopLinkClass}>
             Gallery
+          </NavLink>
+          <NavLink to="/courses" className={desktopLinkClass}>
+            Courses
           </NavLink>
         </div>
 
@@ -106,7 +86,7 @@ function Navbar() {
               {accountChip}
 
               <button
-                onClick={handleLogout}
+                onClick={logout}
                 className="px-5 py-2 border border-[#1B1B1B]/20 text-[#1B1B1B] rounded-lg hover:bg-white transition text-sm"
               >
                 Logout
@@ -136,47 +116,16 @@ function Navbar() {
       {/* Mobile menu panel */}
       {menuOpen && (
         <div className="md:hidden mt-3 pt-3 border-t border-orange-200 flex flex-col gap-3">
-          <NavLink
-            to="/"
-            end
-            onClick={() => setMenuOpen(false)}
-            className={({ isActive }) =>
-              `transition py-2 ${
-                isActive
-                  ? "text-[#E38B1A] font-medium"
-                  : "text-[#1B1B1B] hover:text-orange-500"
-              }`
-            }
-          >
+          <NavLink to="/" end onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
             Home
           </NavLink>
 
-          <NavLink
-            to="/courses"
-            onClick={() => setMenuOpen(false)}
-            className={({ isActive }) =>
-              `transition py-2 ${
-                isActive
-                  ? "text-[#E38B1A] font-medium"
-                  : "text-[#1B1B1B] hover:text-orange-500"
-              }`
-            }
-          >
-            Courses
+          <NavLink to="/gallery" onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
+            Gallery
           </NavLink>
 
-          <NavLink
-            to="/gallery"
-            onClick={() => setMenuOpen(false)}
-            className={({ isActive }) =>
-              `transition py-2 ${
-                isActive
-                  ? "text-[#E38B1A] font-medium"
-                  : "text-[#1B1B1B] hover:text-orange-500"
-              }`
-            }
-          >
-            Gallery
+          <NavLink to="/courses" onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
+            Courses
           </NavLink>
 
           {loading ? null : user ? (
@@ -185,7 +134,7 @@ function Navbar() {
 
               <button
                 onClick={() => {
-                  handleLogout();
+                  logout();
                   setMenuOpen(false);
                 }}
                 className="w-full py-3 min-h-11 border border-orange-500 text-orange-500 rounded-xl hover:bg-orange-100 transition"
@@ -206,10 +155,9 @@ function Navbar() {
           )}
         </div>
       )}
-
       <LoginModal showModal={showLogin} setShowModal={setShowLogin} />
     </nav>
   );
 }
-
 export default Navbar;
+
