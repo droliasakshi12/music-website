@@ -5,3 +5,12 @@
 .env.production
 **/frontend/.env
 **/backend/.env
+
+# Python build artifacts
+__pycache__/
+*.pyc
+backend/venv/
+
+# Local dev server logs/pid (not needed in the repo)
+backend/.uvicorn*.log
+backend/.uvicorn.pid
