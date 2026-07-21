@@ -37,7 +37,8 @@
       "Bash(rm -f \"/c/Users/NEW/AppData/Local/Temp/claude/E--sakshi-music-website/e56cbf8d-0915-438b-9fab-600a9027e37c/scratchpad/verify_phase3.py\")",
       "Bash(cd *)",
       "Bash(PYTHONIOENCODING=utf-8 ../venv/Scripts/python.exe seed_batches.py)",
-      "Bash(PYTHONIOENCODING=utf-8 venv/Scripts/python.exe -m authentication.seed_batches)"
+      "Bash(PYTHONIOENCODING=utf-8 venv/Scripts/python.exe -m authentication.seed_batches)",
+      "Bash(awk -F'=' '{print $1\"=\"}' .env)"
     ]
   },
   "skillOverrides": {}

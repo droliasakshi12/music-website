@@ -1,4 +1,5 @@
 import os
+import secrets
 from datetime import datetime, timedelta
 
 import bcrypt
@@ -9,8 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from google.auth.transport import requests
 from google.oauth2 import id_token
 
-from database import teachers_collection, users_collection
+from database import otps_collection, teachers_collection, users_collection
 from schema import AdminLoginIn, GoogleLoginIn
+from service.whatsapp_service import send_otp_whatsapp
 from teacher_schema import TeacherApproveIn
 
 # Load .env variables
@@ -20,6 +22,10 @@ router = APIRouter()
 
 JWT_SECRET = os.getenv("JWT_SECRET")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+
+OTP_TTL_MINUTES = 10
+OTP_MAX_ATTEMPTS = 3
+OTP_RESEND_COOLDOWN_SECONDS = 60
 
 
 # -------------------------------
@@ -39,6 +45,51 @@ def create_token(user_id):
     )
 
     return token
+
+
+# -------------------------------
+# Teacher OTP helpers
+# -------------------------------
+def generate_otp() -> str:
+    """Cryptographically secure 6-digit numeric code, zero-padded."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def hash_otp(otp: str) -> str:
+    return bcrypt.hashpw(otp.encode(), bcrypt.gensalt()).decode()
+
+
+def verify_otp_hash(otp: str, otp_hash: str) -> bool:
+    return bcrypt.checkpw(otp.encode(), otp_hash.encode())
+
+
+def issue_otp(teacher: dict, name: str, email: str) -> None:
+    """Generate, hash, store a fresh OTP for this teacher and WhatsApp it
+    to the admin. Called on first-time signup, on every login retry while
+    still pending, and on resend - invalidating any previous unverified OTP
+    first so there is always at most one active OTP per teacher."""
+
+    otps_collection.update_many(
+        {"teacher_id": teacher["_id"], "verified": False},
+        {"$set": {"expires_at": datetime.utcnow()}},
+    )
+
+    otp = generate_otp()
+    now = datetime.utcnow()
+
+    otps_collection.insert_one({
+        "teacher_id": teacher["_id"],
+        "otp_hash": hash_otp(otp),
+        "expires_at": now + timedelta(minutes=OTP_TTL_MINUTES),
+        "verified": False,
+        "attempts": 0,
+        "created_at": now,
+    })
+
+    send_otp_whatsapp(name, email, otp)
+    print(f"OTP issued for teacher {teacher['_id']} ({email})")
+
+
 # -------------------------------
 # Google Login
 # -------------------------------
@@ -142,49 +193,74 @@ async def google_login_teacher(data: GoogleLoginIn, response: Response):
     teacher = teachers_collection.find_one({"user_id": user["_id"]})
 
     if teacher is None:
-        # First time this person has tried the teacher portal — file a request.
-        teachers_collection.insert_one({
+        # First time this person has tried the teacher portal — file a
+        # request and require OTP verification before any session is issued.
+        result = teachers_collection.insert_one({
             "user_id": user["_id"],
             "specialization": [],
             "status": "pending",
+            "otp_verified": False,
+            "verification_completed_at": None,
+            "last_login": None,
             "joining_date": None,
             "requested_at": datetime.utcnow(),
             "approved_at": None,
             "approved_by": None,
         })
-        teacher_status = "pending"
+        teacher = teachers_collection.find_one({"_id": result.inserted_id})
         users_collection.update_one(
             {"_id": user["_id"]},
             {"$set": {"role": "pending_teacher"}}
         )
-        user["role"] = "pending_teacher"
 
-    elif teacher["status"] == "rejected":
+        issue_otp(teacher, name, email)
+
+        return {
+            "login_completed": False,
+            "otp_required": True,
+            "teacher_id": str(teacher["_id"]),
+        }
+
+    if teacher["status"] == "rejected":
         raise HTTPException(
             status_code=403,
             detail="Your teacher request was rejected. Please contact the admin."
         )
 
-    else:
-        # Already "pending" (don't create a second request) or "approved".
-        teacher_status = teacher["status"]
+    if teacher["status"] == "approved" and teacher.get("otp_verified"):
+        # Fully verified teacher — log in immediately, no OTP.
+        teachers_collection.update_one(
+            {"_id": teacher["_id"]},
+            {"$set": {"last_login": datetime.utcnow()}}
+        )
 
-    token = create_token(str(user["_id"]))
-    response.set_cookie(
-        key="token",
-        value=token,
-        httponly=True,
-        max_age=7 * 24 * 60 * 60
-    )
+        token = create_token(str(user["_id"]))
+        response.set_cookie(
+            key="token",
+            value=token,
+            httponly=True,
+            max_age=7 * 24 * 60 * 60
+        )
+
+        return {
+            "login_completed": True,
+            "id": str(user["_id"]),
+            "name": user["name"],
+            "email": user["email"],
+            "role": user.get("role"),
+            "picture": user.get("picture"),
+            "teacher_status": teacher["status"],
+        }
+
+    # Not yet verified (status == "pending", otp_verified == False) — re-issue
+    # an OTP rather than leaving them stuck if they retry "Continue with
+    # Google". No cookie is set here: no JWT before OTP verification.
+    issue_otp(teacher, name, email)
 
     return {
-        "message": "Login Successful",
-        "id": str(user["_id"]),
-        "name": user["name"],
-        "email": user["email"],
-        "role": user.get("role"),
-        "picture": user.get("picture"),
-        "teacher_status": teacher_status,
+        "login_completed": False,
+        "otp_required": True,
+        "teacher_id": str(teacher["_id"]),
     }
 
 

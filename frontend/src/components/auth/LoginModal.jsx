@@ -15,14 +15,19 @@ import Modal from "../ui/Modal";
 import Field from "../ui/Field";
 
 export default function LoginModal({ showModal, setShowModal }) {
-  const { loginWithGoogle, loginAsTeacher, adminLogin } = useAuth();
+  const { loginWithGoogle, loginAsTeacher, verifyTeacherOtp, resendTeacherOtp, adminLogin } =
+    useAuth();
 
-  // "google" | "admin" | "teacher"
+  // "google" | "admin" | "teacher" | "teacher-otp"
   const [view, setView] = useState("google");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [otpTeacherId, setOtpTeacherId] = useState(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSubmitting, setOtpSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
 
   function closeModal() {
     setShowModal(false);
@@ -30,6 +35,8 @@ export default function LoginModal({ showModal, setShowModal }) {
     setEmail("");
     setPassword("");
     setShowPassword(false);
+    setOtpTeacherId(null);
+    setOtpCode("");
   }
 
   async function handleGoogleSuccess(credentialResponse) {
@@ -38,8 +45,13 @@ export default function LoginModal({ showModal, setShowModal }) {
   }
 
   async function handleTeacherGoogleSuccess(credentialResponse) {
-    const ok = await loginAsTeacher(credentialResponse.credential);
-    if (ok) closeModal();
+    const result = await loginAsTeacher(credentialResponse.credential);
+    if (result.otpRequired) {
+      setOtpTeacherId(result.teacherId);
+      setView("teacher-otp");
+    } else if (!result.failed) {
+      closeModal();
+    }
   }
 
   async function handleAdminSubmit(e) {
@@ -50,6 +62,23 @@ export default function LoginModal({ showModal, setShowModal }) {
     setSubmitting(false);
 
     if (ok) closeModal();
+  }
+
+  async function handleVerifyOtp(e) {
+    e.preventDefault();
+
+    setOtpSubmitting(true);
+    const ok = await verifyTeacherOtp(otpTeacherId, otpCode);
+    setOtpSubmitting(false);
+
+    if (ok) closeModal();
+  }
+
+  async function handleResendOtp() {
+    setResending(true);
+    await resendTeacherOtp(otpTeacherId);
+    setResending(false);
+    setOtpCode("");
   }
 
   const headings = {
@@ -65,6 +94,10 @@ export default function LoginModal({ showModal, setShowModal }) {
       title: "Teacher Sign In",
       subtitle: "Sign in with Google to access your teacher portal.",
     },
+    "teacher-otp": {
+      title: "Verify Your Account",
+      subtitle: "Enter the 6-digit code shared by the administrator.",
+    },
   };
 
   return (
@@ -74,7 +107,11 @@ export default function LoginModal({ showModal, setShowModal }) {
 
         {view !== "google" && (
           <button
-            onClick={() => setView("google")}
+            onClick={() => {
+              setView("google");
+              setOtpTeacherId(null);
+              setOtpCode("");
+            }}
             aria-label="Back"
             className="absolute top-3 left-3 sm:top-5 sm:left-5 p-2 min-w-11 min-h-11 flex items-center justify-center text-gray-700 hover:text-black transition"
           >
@@ -173,6 +210,60 @@ export default function LoginModal({ showModal, setShowModal }) {
 
               <p>
                 New teachers need admin approval before accessing the portal.
+              </p>
+            </div>
+          </>
+        )}
+
+        {view === "teacher-otp" && (
+          <>
+            {/* OTP Verification Form */}
+
+            <form
+              onSubmit={handleVerifyOtp}
+              className="grid gap-5"
+            >
+              <Field
+                id="teacher-otp"
+                label="Verification Code"
+                icon={Shield}
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="6-digit code"
+                required
+              />
+
+              <button
+                type="submit"
+                disabled={otpSubmitting || otpCode.length !== 6}
+                className="mt-2 py-4 min-h-11 rounded-2xl bg-[#F97316] text-white text-xl sm:text-2xl font-semibold font-display hover:bg-orange-600 transition disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {otpSubmitting ? "Verifying..." : "Verify"}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={handleResendOtp}
+              disabled={resending}
+              className="mt-4 w-full py-3 min-h-11 rounded-2xl border border-[#1B1B1B]/20 text-[#1B1B1B] hover:bg-gray-50 transition disabled:opacity-60"
+            >
+              {resending ? "Resending..." : "Resend Code"}
+            </button>
+
+            <div className="flex items-start justify-center gap-3 mt-8 text-gray-500 text-sm text-center">
+              <GraduationCap
+                size={18}
+                className="text-[#E38B1A] shrink-0 mt-0.5"
+              />
+
+              <p>
+                Verification code has been sent to the academy administrator.
+                Please contact the administrator to obtain the verification
+                code.
               </p>
             </div>
           </>

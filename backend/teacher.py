@@ -1,25 +1,27 @@
 from datetime import datetime, timedelta
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 
-from authentication.auth import require_teacher
+from authentication.auth import (
+    OTP_MAX_ATTEMPTS,
+    OTP_RESEND_COOLDOWN_SECONDS,
+    create_token,
+    issue_otp,
+    require_teacher,
+    verify_otp_hash,
+)
 from database import (
     batches_collection,
     class_sessions_collection,
+    otps_collection,
     students_collection,
     teachers_collection,
     users_collection,
 )
-from teacher_schema import (
-    AttendanceIn,
-    RescheduleIn,
-    SessionUpdateIn,
-    TeacherProfileUpdateIn,
-)
+from teacher_schema import AttendanceIn, ResendOtpIn, RescheduleIn, SessionUpdateIn, VerifyOtpIn
 
 router = APIRouter()
-
 
 def today_range() -> tuple[datetime, datetime]:
     """Midnight-to-midnight UTC range for 'today', used to tell today's
@@ -29,7 +31,6 @@ def today_range() -> tuple[datetime, datetime]:
     start = datetime(now.year, now.month, now.day)
     end = start + timedelta(days=1)
     return start, end
-
 
 def completed_and_remaining(batch: dict) -> tuple[int, int]:
     """Completed/remaining are always computed here, never stored - this is
@@ -76,10 +77,8 @@ def get_owned_session(session_id: str, teacher: dict) -> dict:
         raise HTTPException(status_code=404, detail="Class session not found")
     return session
 
-
 def get_teacher_for_user(user: dict) -> dict:
     """Look up the teachers document that belongs to the logged-in user.
-
     Every teacher-scoped route in this file uses this helper (or filters
     directly by the id it returns) instead of ever trusting a client-supplied
     teacher id - that's what keeps one teacher from ever seeing another
@@ -108,22 +107,6 @@ async def get_my_teacher_profile(user: dict = Depends(require_teacher)):
     }
 
 
-@router.put("/teacher/me")
-async def update_my_teacher_profile(
-    data: TeacherProfileUpdateIn,
-    user: dict = Depends(require_teacher),
-):
-    """Update own profile picture only - name/email/specialization/role stay
-    admin-managed (spec §21)."""
-
-    users_collection.update_one(
-        {"_id": user["_id"]},
-        {"$set": {"picture": data.picture}},
-    )
-
-    return {"message": "Profile updated", "picture": data.picture}
-
-
 @router.get("/teacher/dashboard")
 async def get_dashboard(user: dict = Depends(require_teacher)):
     teacher = get_teacher_for_user(user)
@@ -148,7 +131,6 @@ async def get_dashboard(user: dict = Depends(require_teacher)):
         "upcoming_classes_count": upcoming_classes_count,
     }
 
-
 @router.get("/teacher/schedule")
 async def get_schedule(user: dict = Depends(require_teacher)):
     teacher = get_teacher_for_user(user)
@@ -163,6 +145,7 @@ async def get_schedule(user: dict = Depends(require_teacher)):
             {"batch_id": batch["_id"], "date": {"$gte": today_start}},
             sort=[("date", 1)],
         )
+        
         if next_session is None:
             # every session for this batch is in the past - show the most
             # recent one so the card still has a status to display
@@ -194,7 +177,6 @@ async def get_schedule(user: dict = Depends(require_teacher)):
 
     return {"batches": schedule_out}
 
-
 @router.get("/teacher/batches/{batch_id}")
 async def get_batch_detail(batch_id: str, user: dict = Depends(require_teacher)):
     teacher = get_teacher_for_user(user)
@@ -207,6 +189,7 @@ async def get_batch_detail(batch_id: str, user: dict = Depends(require_teacher))
         "batch_id": batch["_id"],
         "date": {"$gte": today_start, "$lt": today_end},
     })
+    
     if current_session is None:
         # nothing scheduled today - show the next upcoming one instead
         current_session = class_sessions_collection.find_one(
@@ -407,3 +390,100 @@ async def reschedule_session(
         "original_session_id": session_id,
         "new_session_id": str(new_session_id),
     }
+
+
+# -------------------------------
+# Teacher OTP verification (pre-session — teacher_id comes from the
+# request body since no cookie/JWT exists yet at this point)
+# -------------------------------
+@router.post("/teacher/verify-otp")
+async def verify_teacher_otp(data: VerifyOtpIn, response: Response):
+    teacher = teachers_collection.find_one({"_id": parse_object_id(data.teacher_id)})
+    if teacher is None:
+        raise HTTPException(status_code=404, detail="Teacher not found")
+
+    otp_doc = otps_collection.find_one(
+        {"teacher_id": teacher["_id"], "verified": False},
+        sort=[("created_at", -1)],
+    )
+
+    if otp_doc is None or otp_doc["expires_at"] < datetime.utcnow():
+        return {"verified": False, "message": "Verification code has expired. Please request a new one."}
+
+    if otp_doc["attempts"] >= OTP_MAX_ATTEMPTS:
+        return {"verified": False, "message": "Too many attempts. Please request a new code."}
+
+    if not verify_otp_hash(data.otp, otp_doc["otp_hash"]):
+        otps_collection.update_one(
+            {"_id": otp_doc["_id"]},
+            {"$inc": {"attempts": 1}},
+        )
+        print(f"Failed OTP attempt for teacher {teacher['_id']}")
+        return {"verified": False, "message": "Invalid verification code"}
+
+    now = datetime.utcnow()
+
+    # Correct OTP = full approval.
+    teachers_collection.update_one(
+        {"_id": teacher["_id"]},
+        {"$set": {
+            "status": "approved",
+            "otp_verified": True,
+            "verification_completed_at": now,
+            "last_login": now,
+            "approved_at": now,
+        }},
+    )
+    otps_collection.update_one(
+        {"_id": otp_doc["_id"]},
+        {"$set": {"verified": True}},
+    )
+    users_collection.update_one(
+        {"_id": teacher["user_id"]},
+        {"$set": {"role": "teacher"}},
+    )
+    user = users_collection.find_one({"_id": teacher["user_id"]})
+
+    token = create_token(str(user["_id"]))
+    response.set_cookie(
+        key="token", value=token, httponly=True, max_age=7 * 24 * 60 * 60
+    )
+
+    print(f"Teacher {teacher['_id']} verified and approved via OTP")
+
+    return {
+        "verified": True,
+        "token": token,
+        "id": str(user["_id"]),
+        "name": user["name"],
+        "email": user["email"],
+        "role": user.get("role"),
+        "picture": user.get("picture"),
+    }
+
+
+@router.post("/teacher/resend-otp")
+async def resend_teacher_otp(data: ResendOtpIn):
+    teacher = teachers_collection.find_one({"_id": parse_object_id(data.teacher_id)})
+    if teacher is None:
+        raise HTTPException(status_code=404, detail="Teacher not found")
+
+    if teacher.get("otp_verified"):
+        raise HTTPException(status_code=400, detail="This account is already verified")
+
+    latest = otps_collection.find_one(
+        {"teacher_id": teacher["_id"]},
+        sort=[("created_at", -1)],
+    )
+    if latest and (datetime.utcnow() - latest["created_at"]).total_seconds() < OTP_RESEND_COOLDOWN_SECONDS:
+        raise HTTPException(status_code=429, detail="Please wait before requesting another code")
+
+    # issue_otp() invalidates any previous unverified OTP before creating
+    # the new one, so there is always at most one active OTP per teacher.
+    user = users_collection.find_one({"_id": teacher["user_id"]})
+    issue_otp(teacher, user["name"], user["email"])
+
+    print(f"OTP resent for teacher {teacher['_id']}")
+
+    return {"message": "A new verification code has been sent to the administrator."}
+

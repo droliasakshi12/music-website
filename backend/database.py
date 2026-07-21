@@ -15,6 +15,10 @@ gallery_collection = db["gallery_photos"]
 teachers_collection = db["teachers"]
 teachers_collection.create_index("user_id", unique=True)
 
+otps_collection = db["otps"]
+otps_collection.create_index("teacher_id")
+otps_collection.create_index("expires_at", expireAfterSeconds=0)
+
 batches_collection = db["batches"]
 batches_collection.create_index("teacher_id")
 

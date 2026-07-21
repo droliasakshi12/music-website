@@ -2,7 +2,6 @@ from pydantic import BaseModel, Field
 from typing import Optional, Literal
 from datetime import datetime
 
-
 class TeacherOut(BaseModel):
     id: str
     user_id: str
@@ -73,3 +72,12 @@ class TeacherDashboardOut(BaseModel):
 
 class TeacherProfileUpdateIn(BaseModel):
     picture: str
+
+
+class VerifyOtpIn(BaseModel):
+    teacher_id: str
+    otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class ResendOtpIn(BaseModel):
+    teacher_id: str

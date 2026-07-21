@@ -76,20 +76,70 @@ export function AuthProvider({ children }) {
       const data = await res.json();
 
       if (res.ok) {
-        setUser(data);
-        if (data.teacher_status === "pending") {
-          toast("Your account is waiting for admin approval.");
-        } else {
-          toast.success(`🎵 Welcome, ${data.name.split(" ")[0]}!`);
+        if (data.otp_required) {
+          return { otpRequired: true, teacherId: data.teacher_id };
         }
+        setUser(data);
+        toast.success(`🎵 Welcome, ${data.name.split(" ")[0]}!`);
+        return { otpRequired: false };
+      }
+
+      toast.error(data.detail || "Google sign-in failed. Please try again.");
+      return { otpRequired: false, failed: true };
+    } catch (error) {
+      console.log(error);
+      toast.error("Something went wrong. Please try again later.");
+      return { otpRequired: false, failed: true };
+    }
+  }
+
+  async function verifyTeacherOtp(teacherId, otp) {
+    try {
+      const res = await fetch(`${backend_url}/api/teacher/verify-otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({ teacher_id: teacherId, otp }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.verified) {
+        setUser(data);
+        toast.success(`🎵 Welcome, ${data.name.split(" ")[0]}!`);
         return true;
       }
 
-      if (data.detail) {
-        toast.error(data.detail);
-      } else {
-        toast.error("Google sign-in failed. Please try again.");
+      toast.error(data.message || "Invalid verification code");
+      return false;
+    } catch (error) {
+      console.log(error);
+      toast.error("Something went wrong. Please try again later.");
+      return false;
+    }
+  }
+
+  async function resendTeacherOtp(teacherId) {
+    try {
+      const res = await fetch(`${backend_url}/api/teacher/resend-otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({ teacher_id: teacherId }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        toast.success(data.message || "A new code has been sent.");
+        return true;
       }
+
+      toast.error(data.detail || "Could not resend code right now.");
       return false;
     } catch (error) {
       console.log(error);
@@ -140,7 +190,16 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, loginWithGoogle, loginAsTeacher, adminLogin, logout }}
+      value={{
+        user,
+        loading,
+        loginWithGoogle,
+        loginAsTeacher,
+        verifyTeacherOtp,
+        resendTeacherOtp,
+        adminLogin,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>
