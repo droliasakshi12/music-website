@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   LogIn,
   Mail,
@@ -17,6 +18,7 @@ import Field from "../ui/Field";
 export default function LoginModal({ showModal, setShowModal }) {
   const { loginWithGoogle, loginAsTeacher, verifyTeacherOtp, resendTeacherOtp, adminLogin } =
     useAuth();
+  const navigate = useNavigate();
 
   // "google" | "admin" | "teacher" | "teacher-otp"
   const [view, setView] = useState("google");
@@ -51,6 +53,7 @@ export default function LoginModal({ showModal, setShowModal }) {
       setView("teacher-otp");
     } else if (!result.failed) {
       closeModal();
+      navigate("/teacher");
     }
   }
 
@@ -71,7 +74,10 @@ export default function LoginModal({ showModal, setShowModal }) {
     const ok = await verifyTeacherOtp(otpTeacherId, otpCode);
     setOtpSubmitting(false);
 
-    if (ok) closeModal();
+    if (ok) {
+      closeModal();
+      navigate("/teacher");
+    }
   }
 
   async function handleResendOtp() {

@@ -34,6 +34,12 @@ function Navbar() {
           Admin
         </span>
       )}
+
+      {user.role === "teacher" && (
+        <span className="bg-[#E38B1A] text-white rounded-full px-2 text-[10px] py-0.5">
+          Teacher
+        </span>
+      )}
     </div>
   );
 
@@ -77,6 +83,12 @@ function Navbar() {
           <NavLink to="/courses" className={desktopLinkClass}>
             Courses
           </NavLink>
+
+          {user?.role === "teacher" && (
+            <NavLink to="/teacher" className={desktopLinkClass}>
+              Teacher Portal
+            </NavLink>
+          )}
         </div>
 
         {/* Right: desktop auth area */}
@@ -127,6 +139,12 @@ function Navbar() {
           <NavLink to="/courses" onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
             Courses
           </NavLink>
+
+          {user?.role === "teacher" && (
+            <NavLink to="/teacher" onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
+              Teacher Portal
+            </NavLink>
+          )}
 
           {loading ? null : user ? (
             <>

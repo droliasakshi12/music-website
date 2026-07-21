@@ -38,7 +38,8 @@
       "Bash(cd *)",
       "Bash(PYTHONIOENCODING=utf-8 ../venv/Scripts/python.exe seed_batches.py)",
       "Bash(PYTHONIOENCODING=utf-8 venv/Scripts/python.exe -m authentication.seed_batches)",
-      "Bash(awk -F'=' '{print $1\"=\"}' .env)"
+      "Bash(awk -F'=' '{print $1\"=\"}' .env)",
+      "Bash(git status *)"
     ]
   },
   "skillOverrides": {}
