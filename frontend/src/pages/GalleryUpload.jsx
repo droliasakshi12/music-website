@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Shield, UploadCloud, MessageSquare } from "lucide-react";
+import { UploadCloud, MessageSquare } from "lucide-react";
 import toast from "react-hot-toast";
 import Field from "../components/ui/Field";
 import CropModal from "../components/gallery/CropModal";
@@ -13,7 +13,6 @@ export default function GalleryUpload() {
   const backend_url = import.meta.env.VITE_BACKEND_URL;
   const fileInputRef = useRef(null);
 
-  const [adminKey, setAdminKey] = useState("");
   const [pendingFiles, setPendingFiles] = useState([]);
   const [queue, setQueue] = useState([]);
   const [caption, setCaption] = useState("");
@@ -89,7 +88,6 @@ export default function GalleryUpload() {
 
       const res = await fetch(`${backend_url}/api/gallery/upload`, {
         method: "POST",
-        headers: { "X-Admin-Key": adminKey },
         credentials: "include",
         body: formData,
       });
@@ -100,8 +98,8 @@ export default function GalleryUpload() {
         setQueue([]);
         setPendingFiles([]);
         setCaption("");
-      } else if (res.status === 401) {
-        toast.error("Invalid admin key.");
+      } else if (res.status === 401 || res.status === 403) {
+        toast.error("You must be signed in as an admin to upload photos.");
       } else {
         const data = await res.json();
         toast.error(data.detail || "Upload failed. Please try again.");
@@ -128,17 +126,6 @@ export default function GalleryUpload() {
         </p>
 
         <form onSubmit={handleSubmit} className="mt-12 text-left flex flex-col gap-6">
-          <Field
-            id="admin-key"
-            label="Admin key"
-            icon={Shield}
-            type="password"
-            placeholder="Admin key"
-            value={adminKey}
-            onChange={(e) => setAdminKey(e.target.value)}
-            required
-          />
-
           <div
             onClick={() => fileInputRef.current.click()}
             onDrop={handleDrop}

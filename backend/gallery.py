@@ -1,12 +1,12 @@
 import json
-import os
 from datetime import datetime
 from io import BytesIO
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from PIL import Image
 
+from authentication.auth import require_admin
 from cloudinary_service import delete_file, upload_file
 from cloudinary_transform import build_display_url
 from database import gallery_collection
@@ -19,9 +19,11 @@ MAX_FILES = 10
 ASPECT_RATIOS = {"square", "landscape", "portrait"}
 
 
-def require_admin_key(x_admin_key: str = Header(...)):
-    if x_admin_key != os.getenv("GALLERY_ADMIN_KEY"):
-        raise HTTPException(status_code=401, detail="Invalid admin key")
+def parse_object_id(id_str: str) -> ObjectId:
+    try:
+        return ObjectId(id_str)
+    except Exception:
+        raise HTTPException(status_code=404, detail="Photo not found")
 
 
 def parse_crops(crops: str | None, file_count: int) -> list[dict | None]:
@@ -55,7 +57,7 @@ def validate_crop(crop: dict | None, filename: str) -> None:
         raise HTTPException(status_code=400, detail=f"Invalid crop data for {filename}")
 
 
-@router.post("/gallery/upload", dependencies=[Depends(require_admin_key)])
+@router.post("/gallery/upload", dependencies=[Depends(require_admin)])
 async def upload_photos(
     files: list[UploadFile] = File(...),
     caption: str | None = Form(None),
@@ -82,7 +84,7 @@ async def upload_photos(
             with Image.open(BytesIO(data)) as img:
                 width, height = img.size
         except Exception:
-            width, height = None, None
+            raise HTTPException(status_code=400, detail=f"{file.filename} is not a valid image file")
 
         contents.append((data, width, height))
 
@@ -129,14 +131,15 @@ async def get_photos(skip: int = 0, limit: int = 24):
     }
 
 
-@router.delete("/gallery/{photo_id}", dependencies=[Depends(require_admin_key)])
+@router.delete("/gallery/{photo_id}", dependencies=[Depends(require_admin)])
 async def delete_photo(photo_id: str):
 
-    photo = gallery_collection.find_one({"_id": ObjectId(photo_id)})
+    object_id = parse_object_id(photo_id)
+    photo = gallery_collection.find_one({"_id": object_id})
     if photo is None:
         raise HTTPException(status_code=404, detail="Photo not found")
 
     delete_file(photo["public_id"])
-    gallery_collection.delete_one({"_id": ObjectId(photo_id)})
+    gallery_collection.delete_one({"_id": object_id})
 
     return {"message": "Photo deleted"}

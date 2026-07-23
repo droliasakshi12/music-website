@@ -159,13 +159,15 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ email, password }),
       });
 
+      const data = await res.json();
+
       if (res.ok) {
-        const data = await res.json();
         setUser(data);
         toast.success(`Welcome back, ${data.name}!`);
         return true;
       }
-      toast.error("Invalid email or password.");
+
+      toast.error(data.detail || "Invalid email or password.");
       return false;
     } catch (error) {
       console.log(error);

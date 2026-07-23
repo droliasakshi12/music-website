@@ -75,7 +75,7 @@ class TeacherDashboardOut(BaseModel):
 
 
 class TeacherProfileUpdateIn(BaseModel):
-    picture: Optional[str] = None
+    picture: Optional[str] = Field(default=None, pattern=r"^https?://")
     role: Optional[str] = None
     phone: Optional[str] = None
     qualification: Optional[str] = None
