@@ -6,8 +6,8 @@ import courses from "../data/courses";
 
 const filters = [
   { key: "all", label: "All Programs" },
+  { key: "Indian", label: "Indian" },
   { key: "western", label: "Western" },
-  { key: "hindustani", label: "Hindustani" },
 ];
 
 export default function Courses() {

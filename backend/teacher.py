@@ -19,7 +19,14 @@ from database import (
     teachers_collection,
     users_collection,
 )
-from teacher_schema import AttendanceIn, ResendOtpIn, RescheduleIn, SessionUpdateIn, VerifyOtpIn
+from teacher_schema import (
+    AttendanceIn,
+    ResendOtpIn,
+    RescheduleIn,
+    SessionUpdateIn,
+    TeacherProfileUpdateIn,
+    VerifyOtpIn,
+)
 
 router = APIRouter()
 
@@ -101,10 +108,41 @@ async def get_my_teacher_profile(user: dict = Depends(require_teacher)):
         "name": user["name"],
         "email": user["email"],
         "picture": user.get("picture"),
+        "role": teacher.get("role", ""),
+        "phone": teacher.get("phone", ""),
+        "qualification": teacher.get("qualification", ""),
+        "experience_years": teacher.get("experience_years"),
         "specialization": teacher.get("specialization", []),
         "status": teacher["status"],
         "joining_date": teacher.get("joining_date"),
     }
+
+
+@router.put("/teacher/me")
+async def update_my_teacher_profile(
+    data: TeacherProfileUpdateIn,
+    user: dict = Depends(require_teacher),
+):
+    teacher = get_teacher_for_user(user)
+
+    updates = data.model_dump(exclude_unset=True)
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+
+    picture = updates.pop("picture", None)
+    if picture is not None:
+        users_collection.update_one(
+            {"_id": user["_id"]},
+            {"$set": {"picture": picture}},
+        )
+
+    if updates:
+        teachers_collection.update_one(
+            {"_id": teacher["_id"]},
+            {"$set": updates},
+        )
+
+    return {"message": "Profile updated"}
 
 
 @router.get("/teacher/dashboard")
