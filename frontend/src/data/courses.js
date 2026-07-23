@@ -42,7 +42,7 @@ const courses = [
   {
     slug: "classical-vocals",
     title: "Classical Vocals",
-    category: "hindustani",
+    category: "Indian",
     description: "Explore the ragas and rich heritage of Hindustani classical singing traditions.",
     ageLabel: "All Ages",
     image: mic,
@@ -50,7 +50,7 @@ const courses = [
   {
     slug: "harmonium",
     title: "Harmonium",
-    category: "hindustani",
+    category: "Indian",
     description: "Learn to accompany classical and devotional singing with harmonium technique and theory.",
     ageLabel: "All Ages",
     image: harmonium,
@@ -58,7 +58,7 @@ const courses = [
   {
     slug: "tabla",
     title: "Tabla",
-    category: "hindustani",
+    category: "Indian",
     description: "Build rhythm and taal fundamentals through traditional Hindustani percussion training.",
     ageLabel: "All Ages",
     image: tabla,
@@ -66,7 +66,7 @@ const courses = [
   {
     slug: "flute",
     title: "Flute",
-    category: "hindustani",
+    category: "Indian",
     description: "Discover breath control and melody through the timeless sound of the Indian bansuri.",
     ageLabel: "All Ages",
     image: flute,

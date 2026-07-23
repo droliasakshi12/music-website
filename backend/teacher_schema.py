@@ -8,6 +8,10 @@ class TeacherOut(BaseModel):
     name: str
     email: str
     picture: Optional[str] = None
+    role: Optional[str] = None
+    phone: Optional[str] = None
+    qualification: Optional[str] = None
+    experience_years: Optional[int] = None
     specialization: list[str]
     status: str
     joining_date: Optional[datetime] = None
@@ -71,7 +75,11 @@ class TeacherDashboardOut(BaseModel):
 
 
 class TeacherProfileUpdateIn(BaseModel):
-    picture: str
+    picture: Optional[str] = None
+    role: Optional[str] = None
+    phone: Optional[str] = None
+    qualification: Optional[str] = None
+    experience_years: Optional[int] = Field(default=None, ge=0, le=80)
 
 
 class VerifyOtpIn(BaseModel):
