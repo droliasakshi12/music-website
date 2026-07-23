@@ -13,7 +13,7 @@ cloudinary.config(
 
 
 def upload_file(file, folder="gallery"):
-    result = cloudinary.uploader.upload(file, folder=folder)
+    result = cloudinary.uploader.upload(file, folder=folder, resource_type="image")
     return result["secure_url"], result["public_id"]
 
 

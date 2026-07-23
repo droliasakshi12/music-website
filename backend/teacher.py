@@ -4,10 +4,14 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from authentication.auth import (
+    COOKIE_SECURE,
+    OTP_LOCKOUT_MINUTES,
     OTP_MAX_ATTEMPTS,
     OTP_RESEND_COOLDOWN_SECONDS,
     create_token,
     issue_otp,
+    minutes_left,
+    otp_lockout_remaining_seconds,
     require_teacher,
     verify_otp_hash,
 )
@@ -440,6 +444,13 @@ async def verify_teacher_otp(data: VerifyOtpIn, response: Response):
     if teacher is None:
         raise HTTPException(status_code=404, detail="Teacher not found")
 
+    remaining = otp_lockout_remaining_seconds(teacher)
+    if remaining > 0:
+        return {
+            "verified": False,
+            "message": f"Too many failed attempts. Please try again in {minutes_left(remaining)} minute(s).",
+        }
+
     otp_doc = otps_collection.find_one(
         {"teacher_id": teacher["_id"], "verified": False},
         sort=[("created_at", -1)],
@@ -449,14 +460,33 @@ async def verify_teacher_otp(data: VerifyOtpIn, response: Response):
         return {"verified": False, "message": "Verification code has expired. Please request a new one."}
 
     if otp_doc["attempts"] >= OTP_MAX_ATTEMPTS:
-        return {"verified": False, "message": "Too many attempts. Please request a new code."}
+        teachers_collection.update_one(
+            {"_id": teacher["_id"]},
+            {"$set": {"otp_locked_until": datetime.utcnow() + timedelta(minutes=OTP_LOCKOUT_MINUTES)}},
+        )
+        return {
+            "verified": False,
+            "message": f"Too many attempts. Please try again in {OTP_LOCKOUT_MINUTES} minutes.",
+        }
 
     if not verify_otp_hash(data.otp, otp_doc["otp_hash"]):
         otps_collection.update_one(
             {"_id": otp_doc["_id"]},
             {"$inc": {"attempts": 1}},
         )
+        attempts_used = otp_doc["attempts"] + 1
         print(f"Failed OTP attempt for teacher {teacher['_id']}")
+
+        if attempts_used >= OTP_MAX_ATTEMPTS:
+            teachers_collection.update_one(
+                {"_id": teacher["_id"]},
+                {"$set": {"otp_locked_until": datetime.utcnow() + timedelta(minutes=OTP_LOCKOUT_MINUTES)}},
+            )
+            return {
+                "verified": False,
+                "message": f"Too many failed attempts. Please try again in {OTP_LOCKOUT_MINUTES} minutes.",
+            }
+
         return {"verified": False, "message": "Invalid verification code"}
 
     now = datetime.utcnow()
@@ -470,6 +500,7 @@ async def verify_teacher_otp(data: VerifyOtpIn, response: Response):
             "verification_completed_at": now,
             "last_login": now,
             "approved_at": now,
+            "otp_locked_until": None,
         }},
     )
     otps_collection.update_one(
@@ -484,14 +515,18 @@ async def verify_teacher_otp(data: VerifyOtpIn, response: Response):
 
     token = create_token(str(user["_id"]))
     response.set_cookie(
-        key="token", value=token, httponly=True, max_age=7 * 24 * 60 * 60
+        key="token",
+        value=token,
+        httponly=True,
+        max_age=7 * 24 * 60 * 60,
+        secure=COOKIE_SECURE,
+        samesite="lax",
     )
 
     print(f"Teacher {teacher['_id']} verified and approved via OTP")
 
     return {
         "verified": True,
-        "token": token,
         "id": str(user["_id"]),
         "name": user["name"],
         "email": user["email"],
@@ -508,6 +543,13 @@ async def resend_teacher_otp(data: ResendOtpIn):
 
     if teacher.get("otp_verified"):
         raise HTTPException(status_code=400, detail="This account is already verified")
+
+    remaining = otp_lockout_remaining_seconds(teacher)
+    if remaining > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed attempts. Please try again in {minutes_left(remaining)} minute(s).",
+        )
 
     latest = otps_collection.find_one(
         {"teacher_id": teacher["_id"]},

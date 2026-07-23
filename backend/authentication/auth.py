@@ -22,10 +22,15 @@ router = APIRouter()
 
 JWT_SECRET = os.getenv("JWT_SECRET")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() == "true"
 
 OTP_TTL_MINUTES = 10
 OTP_MAX_ATTEMPTS = 3
+OTP_LOCKOUT_MINUTES = 30
 OTP_RESEND_COOLDOWN_SECONDS = 60
+
+LOGIN_MAX_ATTEMPTS = 3
+LOGIN_LOCKOUT_MINUTES = 30
 
 
 # -------------------------------
@@ -90,6 +95,20 @@ def issue_otp(teacher: dict, name: str, email: str) -> None:
     print(f"OTP issued for teacher {teacher['_id']} ({email})")
 
 
+def otp_lockout_remaining_seconds(teacher: dict) -> int:
+    """0 if this teacher isn't locked out, otherwise how many seconds are
+    left before they can request/verify another OTP."""
+
+    locked_until = teacher.get("otp_locked_until")
+    if not locked_until:
+        return 0
+    return max(0, int((locked_until - datetime.utcnow()).total_seconds()))
+
+
+def minutes_left(remaining_seconds: int) -> int:
+    return max(1, (remaining_seconds + 59) // 60)
+
+
 # -------------------------------
 # Google Login
 # -------------------------------
@@ -138,7 +157,9 @@ async def google_login(data: GoogleLoginIn, response: Response):
         key="token",
         value=token,
         httponly=True,
-        max_age=7 * 24 * 60 * 60
+        max_age=7 * 24 * 60 * 60,
+        secure=COOKIE_SECURE,
+        samesite="lax",
     )
 
     return {
@@ -239,7 +260,9 @@ async def google_login_teacher(data: GoogleLoginIn, response: Response):
             key="token",
             value=token,
             httponly=True,
-            max_age=7 * 24 * 60 * 60
+            max_age=7 * 24 * 60 * 60,
+            secure=COOKIE_SECURE,
+            samesite="lax",
         )
 
         return {
@@ -255,6 +278,13 @@ async def google_login_teacher(data: GoogleLoginIn, response: Response):
     # Not yet verified (status == "pending", otp_verified == False) — re-issue
     # an OTP rather than leaving them stuck if they retry "Continue with
     # Google". No cookie is set here: no JWT before OTP verification.
+    remaining = otp_lockout_remaining_seconds(teacher)
+    if remaining > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed attempts. Please try again in {minutes_left(remaining)} minute(s).",
+        )
+
     issue_otp(teacher, name, email)
 
     return {
@@ -274,20 +304,44 @@ async def admin_login(data: AdminLoginIn, response: Response):
         "auth_provider": "password"
     })
 
+    if user is not None:
+        locked_until = user.get("login_locked_until")
+        if locked_until and locked_until > datetime.utcnow():
+            remaining = int((locked_until - datetime.utcnow()).total_seconds())
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed attempts. Please try again in {minutes_left(remaining)} minute(s).",
+            )
+
     if user is None or not bcrypt.checkpw(
         data.password.encode(), user["password_hash"].encode()
     ):
+        if user is not None:
+            attempts = user.get("login_attempts", 0) + 1
+            update = {"login_attempts": attempts}
+            if attempts >= LOGIN_MAX_ATTEMPTS:
+                update["login_attempts"] = 0
+                update["login_locked_until"] = datetime.utcnow() + timedelta(minutes=LOGIN_LOCKOUT_MINUTES)
+            users_collection.update_one({"_id": user["_id"]}, {"$set": update})
+
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
         )
+
+    users_collection.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"login_attempts": 0, "login_locked_until": None}},
+    )
 
     token = create_token(str(user["_id"]))
     response.set_cookie(
         key="token",
         value=token,
         httponly=True,
-        max_age=7 * 24 * 60 * 60
+        max_age=7 * 24 * 60 * 60,
+        secure=COOKIE_SECURE,
+        samesite="lax",
     )
 
     return {
